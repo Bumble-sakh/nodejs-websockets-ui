@@ -138,6 +138,12 @@ export interface RandomAttackRequest {
   id: 0;
 }
 
+export interface SinglePlayRequest {
+  type: "single_play";
+  data: "";
+  id: 0;
+}
+
 export interface TurnResponse {
   type: "turn";
   data: {
@@ -160,7 +166,8 @@ export type WebSocketMessage =
   | AddUserToRoomRequest
   | AddShipsRequest
   | AttackRequest
-  | RandomAttackRequest;
+  | RandomAttackRequest
+  | SinglePlayRequest;
 
 export type WebSocketResponse =
   | RegResponse
@@ -208,4 +215,3 @@ export interface Game {
   finished: boolean;
   winner: number | string | null;
 }
-

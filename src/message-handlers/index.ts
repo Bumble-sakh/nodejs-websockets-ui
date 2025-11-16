@@ -7,6 +7,7 @@ import type {
   AddShipsRequest,
   AttackRequest,
   RandomAttackRequest,
+  SinglePlayRequest,
 } from "../types/index.js";
 import { database } from "../database/index.js";
 import {
@@ -14,6 +15,7 @@ import {
   getRandomAttackCoordinates,
 } from "../game-logic/index.js";
 import { WebSocket } from "ws";
+import { Bot } from "../bot/index.js";
 
 export class MessageHandlers {
   private clients: Map<
@@ -121,6 +123,9 @@ export class MessageHandlers {
           break;
         case "randomAttack":
           await this.handleRandomAttack(ws, message);
+          break;
+        case "single_play":
+          await this.handleSinglePlay(ws, message);
           break;
         default:
           console.log(
@@ -300,30 +305,33 @@ export class MessageHandlers {
 
       // Проверяем, готовы ли оба игрока
       if (database.isGameReady(game.idGame)) {
-        // Отправляем start_game обоим игрокам
+        // Отправляем start_game обоим игрокам (только реальному игроку, бот не получает сообщения)
         // currentPlayerIndex - это id игрока, который последним отправил свои корабли
         const lastPlayerId = indexPlayer;
 
         for (const [, player] of game.players) {
-          const response: WebSocketResponse = {
-            type: "start_game",
-            data: {
-              ships: player.ships,
-              currentPlayerIndex: lastPlayerId,
-            },
-            id: 0,
-          };
+          // Отправляем только реальным игрокам (не боту)
+          if (!Bot.isBot(player.playerIndex)) {
+            const response: WebSocketResponse = {
+              type: "start_game",
+              data: {
+                ships: player.ships,
+                currentPlayerIndex: lastPlayerId,
+              },
+              id: 0,
+            };
 
-          // Находим WebSocket для игрока
-          this.clients.forEach((data, clientWs) => {
-            if (data.playerIndex === player.playerIndex) {
-              this.sendToClient(clientWs, response);
-              console.log(
-                "Start game result:",
-                JSON.stringify(response, null, 2)
-              );
-            }
-          });
+            // Находим WebSocket для игрока
+            this.clients.forEach((data, clientWs) => {
+              if (data.playerIndex === player.playerIndex) {
+                this.sendToClient(clientWs, response);
+                console.log(
+                  "Start game result:",
+                  JSON.stringify(response, null, 2)
+                );
+              }
+            });
+          }
         }
 
         // Устанавливаем первого игрока как текущего
@@ -341,6 +349,9 @@ export class MessageHandlers {
 
         this.sendToGamePlayers(game.idGame, turnResponse);
         console.log("Turn result:", JSON.stringify(turnResponse, null, 2));
+
+        // Если очередь бота, автоматически выполняем его ход
+        await this.processBotTurnIfNeeded(game.idGame);
       }
     } catch (error) {
       console.error("Error adding ships:", error);
@@ -348,7 +359,7 @@ export class MessageHandlers {
   }
 
   private async handleAttack(
-    _ws: WebSocket,
+    _ws: WebSocket | null,
     message: AttackRequest
   ): Promise<void> {
     const { gameId, x, y, indexPlayer } = message.data;
@@ -429,6 +440,9 @@ export class MessageHandlers {
 
           this.sendToGamePlayers(game.idGame, turnResponse);
           console.log("Turn result:", JSON.stringify(turnResponse, null, 2));
+
+          // Если очередь бота, автоматически выполняем его ход
+          await this.processBotTurnIfNeeded(game.idGame);
         }
       } else {
         // Если попал или убил, ход остается у текущего игрока
@@ -442,6 +456,12 @@ export class MessageHandlers {
 
         this.sendToGamePlayers(game.idGame, turnResponse);
         console.log("Turn result:", JSON.stringify(turnResponse, null, 2));
+
+        // Если это был ход бота и он попал, автоматически выполняем его следующий ход
+        const currentPlayer = game.players.get(indexPlayer);
+        if (currentPlayer && Bot.isBot(currentPlayer.playerIndex)) {
+          await this.processBotTurnIfNeeded(game.idGame);
+        }
       }
     } catch (error) {
       console.error("Error processing attack:", error);
@@ -488,6 +508,127 @@ export class MessageHandlers {
       await this.handleAttack(ws, attackMessage);
     } catch (error) {
       console.error("Error processing random attack:", error);
+    }
+  }
+
+  /**
+   * Проверяет, очередь ли бота, и если да, автоматически выполняет его ход
+   */
+  private async processBotTurnIfNeeded(gameId: number): Promise<void> {
+    const game = database.getGame(gameId);
+    if (!game || game.finished) {
+      return;
+    }
+
+    if (!game.currentPlayer) {
+      return;
+    }
+
+    // Проверяем, является ли текущий игрок ботом
+    const currentPlayer = game.players.get(game.currentPlayer);
+    if (!currentPlayer) {
+      return;
+    }
+
+    if (!Bot.isBot(currentPlayer.playerIndex)) {
+      return;
+    }
+
+    // Получаем ID бота в игре
+    const botId = Bot.getBotIdInGame(game);
+    if (!botId) {
+      return;
+    }
+
+    try {
+      // Небольшая задержка для более естественного поведения бота
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      // Получаем координаты для атаки бота
+      const { x, y } = Bot.getAttackCoordinates(game, botId);
+
+      // Создаем сообщение атаки и обрабатываем его
+      const attackMessage: AttackRequest = {
+        type: "attack",
+        data: {
+          gameId,
+          x,
+          y,
+          indexPlayer: botId,
+        },
+        id: 0,
+      };
+
+      // Используем null для WebSocket, так как бот не имеет соединения
+      await this.handleAttack(null, attackMessage);
+    } catch (error) {
+      console.error("Error processing bot turn:", error);
+    }
+  }
+
+  private async handleSinglePlay(
+    ws: WebSocket,
+    _message: SinglePlayRequest
+  ): Promise<void> {
+    const clientData = this.getClientData(ws);
+    if (!clientData?.playerIndex || !clientData?.playerName) {
+      return;
+    }
+
+    try {
+      // Создаем бота
+      const bot = Bot.createBotPlayer();
+
+      // Создаем виртуальную комнату для игры с ботом
+      const roomId = database.createRoom(
+        clientData.playerIndex,
+        clientData.playerName
+      ).roomId;
+
+      // Создаем игру с игроком и ботом
+      const game = database.createGame(
+        roomId,
+        clientData.playerIndex,
+        bot.index
+      );
+
+      // Генерируем и размещаем корабли бота
+      const botShips = Bot.generateRandomShips();
+      const botId = Bot.getBotIdInGame(game);
+      if (!botId) {
+        throw new Error("Bot ID not found in game");
+      }
+
+      database.placeShips(game.idGame, botId, botShips);
+
+      // Отправляем create_game игроку
+      const playerId = Array.from(game.players.keys()).find(
+        (id) => game.players.get(id)?.playerIndex === clientData.playerIndex
+      );
+
+      if (!playerId) {
+        throw new Error("Player ID not found in game");
+      }
+
+      const response: WebSocketResponse = {
+        type: "create_game",
+        data: {
+          idGame: game.idGame,
+          idPlayer: playerId,
+        },
+        id: 0,
+      };
+
+      this.sendToClient(ws, response);
+      console.log(
+        "Single play - create game result:",
+        JSON.stringify(response, null, 2)
+      );
+
+      // Удаляем виртуальную комнату
+      database.deleteRoom(roomId);
+    } catch (error) {
+      console.error("Error handling single play:", error);
     }
   }
 
