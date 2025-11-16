@@ -8,6 +8,7 @@ import type {
   AttackRequest,
   RandomAttackRequest,
   SinglePlayRequest,
+  BaseMessage,
 } from "../types/index.js";
 import { database } from "../database/index.js";
 import {
@@ -42,9 +43,7 @@ export class MessageHandlers {
   }
 
   // Преобразует ответ в формат с data как JSON строкой
-  private formatResponse<T extends { type: string; data: unknown; id: 0 }>(
-    response: T
-  ): { type: string; data: string; id: 0 } {
+  private formatResponse<T extends BaseMessage>(response: T): BaseMessage {
     let dataStr: string;
     if (typeof response.data === "string") {
       // Если data уже строка (например, пустая строка для create_room)
@@ -57,7 +56,7 @@ export class MessageHandlers {
     return {
       type: response.type,
       data: dataStr,
-      id: 0,
+      id: response.id,
     };
   }
 

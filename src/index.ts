@@ -12,7 +12,6 @@ httpServer.listen(HTTP_PORT, () => {
 console.log(`Starting WebSocket server on port ${WS_PORT}...`);
 const wsServer = new WSServer(WS_PORT);
 
-// Graceful shutdown
 process.on("SIGINT", async () => {
   console.log("\nShutting down servers...");
   await wsServer.close();

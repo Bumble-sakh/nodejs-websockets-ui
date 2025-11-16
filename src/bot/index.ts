@@ -1,4 +1,4 @@
-import type { Ship, ShipType, CellState } from "../types/index.js";
+import type { Ship, ShipType } from "../types/index.js";
 import { getRandomAttackCoordinates } from "../game-logic/index.js";
 import type { Game } from "../types/index.js";
 import { database } from "../database/index.js";
@@ -91,13 +91,16 @@ export class Bot {
     };
 
     // Генерируем корабли согласно правилам
-    const shipConfigs: Array<{ count: number; length: number; type: ShipType }> =
-      [
-        { count: 1, length: 4, type: "huge" },
-        { count: 2, length: 3, type: "large" },
-        { count: 3, length: 2, type: "medium" },
-        { count: 4, length: 1, type: "small" },
-      ];
+    const shipConfigs: Array<{
+      count: number;
+      length: number;
+      type: ShipType;
+    }> = [
+      { count: 1, length: 4, type: "huge" },
+      { count: 2, length: 3, type: "large" },
+      { count: 3, length: 2, type: "medium" },
+      { count: 4, length: 1, type: "small" },
+    ];
 
     for (const config of shipConfigs) {
       for (let shipIndex = 0; shipIndex < config.count; shipIndex++) {
@@ -165,4 +168,3 @@ export class Bot {
     return undefined;
   }
 }
-
