@@ -3,7 +3,7 @@
 export interface BaseMessage {
   type: string;
   data: unknown;
-  id: 0;
+  id: number | string;
 }
 
 // Player messages
@@ -13,7 +13,7 @@ export interface RegRequest {
     name: string;
     password: string;
   };
-  id: 0;
+  id: number | string;
 }
 
 export interface RegResponse {
@@ -24,7 +24,7 @@ export interface RegResponse {
     error: boolean;
     errorText: string;
   };
-  id: 0;
+  id: number | string;
 }
 
 export interface UpdateWinnersResponse {
@@ -33,14 +33,14 @@ export interface UpdateWinnersResponse {
     name: string;
     wins: number;
   }>;
-  id: 0;
+  id: number | string;
 }
 
 // Room messages
 export interface CreateRoomRequest {
   type: "create_room";
   data: "";
-  id: 0;
+  id: number | string;
 }
 
 export interface AddUserToRoomRequest {
@@ -48,7 +48,7 @@ export interface AddUserToRoomRequest {
   data: {
     indexRoom: number | string;
   };
-  id: 0;
+  id: number | string;
 }
 
 export interface CreateGameResponse {
@@ -57,7 +57,7 @@ export interface CreateGameResponse {
     idGame: number | string;
     idPlayer: number | string;
   };
-  id: 0;
+  id: number | string;
 }
 
 export interface UpdateRoomResponse {
@@ -69,7 +69,7 @@ export interface UpdateRoomResponse {
       index: number | string;
     }>;
   }>;
-  id: 0;
+  id: number | string;
 }
 
 // Ships messages
@@ -92,7 +92,7 @@ export interface AddShipsRequest {
     ships: Ship[];
     indexPlayer: number | string;
   };
-  id: 0;
+  id: number | string;
 }
 
 export interface StartGameResponse {
@@ -101,7 +101,7 @@ export interface StartGameResponse {
     ships: Ship[];
     currentPlayerIndex: number | string;
   };
-  id: 0;
+  id: number | string;
 }
 
 // Game messages
@@ -113,7 +113,7 @@ export interface AttackRequest {
     y: number;
     indexPlayer: number | string;
   };
-  id: 0;
+  id: number | string;
 }
 
 export interface AttackResponse {
@@ -126,7 +126,7 @@ export interface AttackResponse {
     currentPlayer: number | string;
     status: "miss" | "killed" | "shot";
   };
-  id: 0;
+  id: number | string;
 }
 
 export interface RandomAttackRequest {
@@ -135,13 +135,13 @@ export interface RandomAttackRequest {
     gameId: number | string;
     indexPlayer: number | string;
   };
-  id: 0;
+  id: number | string;
 }
 
 export interface SinglePlayRequest {
   type: "single_play";
   data: "";
-  id: 0;
+  id: number | string;
 }
 
 export interface TurnResponse {
@@ -149,7 +149,7 @@ export interface TurnResponse {
   data: {
     currentPlayer: number | string;
   };
-  id: 0;
+  id: number | string;
 }
 
 export interface FinishResponse {
@@ -157,7 +157,7 @@ export interface FinishResponse {
   data: {
     winPlayer: number | string;
   };
-  id: 0;
+  id: number | string;
 }
 
 export type WebSocketMessage =
